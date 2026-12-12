@@ -1,0 +1,32 @@
+{
+    "name": "Sonsuzdongu.AIAgent.Editor.PlayTest",
+    "rootNamespace": "Sonsuzdongu.AIAgent",
+    "references": [
+        "Sonsuzdongu.AIAgent.Editor",
+        "Unity.InputSystem"
+    ],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [
+        "AIAGENT_INPUTSYSTEM"
+    ],
+    "versionDefines": [
+        {
+            "name": "com.unity.inputsystem",
+            "expression": "1.0.0",
+            "define": "AIAGENT_INPUTSYSTEM"
+        },
+        {
+            "name": "Unity",
+            "expression": "6000.7",
+            "define": "AIAGENT_UNITY_6_7"
+        }
+    ],
+    "noEngineReferences": false
+}

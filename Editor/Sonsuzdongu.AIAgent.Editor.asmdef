@@ -1,0 +1,22 @@
+{
+    "name": "Sonsuzdongu.AIAgent.Editor",
+    "rootNamespace": "Sonsuzdongu.AIAgent",
+    "references": [],
+    "includePlatforms": [
+        "Editor"
+    ],
+    "excludePlatforms": [],
+    "allowUnsafeCode": false,
+    "overrideReferences": false,
+    "precompiledReferences": [],
+    "autoReferenced": false,
+    "defineConstraints": [],
+    "versionDefines": [
+        {
+            "name": "Unity",
+            "expression": "6000.7",
+            "define": "AIAGENT_UNITY_6_7"
+        }
+    ],
+    "noEngineReferences": false
+}
