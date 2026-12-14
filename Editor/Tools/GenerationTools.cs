@@ -1,6 +1,7 @@
 using System;
 using System.IO;
 using System.Linq;
+using System.Text.RegularExpressions;
 using System.Threading.Tasks;
 using Newtonsoft.Json.Linq;
 using Sonsuzdongu.AIAgent.Providers.Fal;
@@ -30,11 +31,16 @@ namespace Sonsuzdongu.AIAgent.Tools
             "Before using it, check the project and the user's Asset Store library for an existing model. The result is NOT placed in the " +
             "scene: look at the preview that comes back, then ask the user with ask_user (e.g. 'Place it' / 'Try again' / 'Discard'); " +
             "place it with create_object(prefab: <model asset>, ground: true). The user can also drag it from the chat or the Assets strip. " +
-            "Write prompts in English, describing one object: shape, material, colors, style. A character that will move is the exception: " +
-            "generate it in an A-pose and go straight on to rig_character and swap_character_model.";
+            "Write prompts in English, describing one object: shape, material, colors, style. A character (person or humanoid creature) is " +
+            "the exception: give role character or hero_character and it is made standing in a T-pose (arms straight out at shoulder " +
+            "height, facing forward, nothing in the hands), which the tool adds to a text prompt that names no pose (name one, e.g. " +
+            "'sitting pose', only for a statue that will not be rigged); if it will move, go straight on to rig_character and " +
+            "swap_character_model. Its reference image (or front view) " +
+            "must show the whole body from the front with the face toward the camera: rigging fails on models made from side, back or " +
+            "three-quarter pictures, so turn such a picture into a front view with generate_image (kind image) first.";
         public override JObject InputSchema => Schema(
             ("prompt", Str("What to make, in English, e.g. 'a weathered wooden treasure chest with iron bands, stylized'. Not needed with image."), false),
-            ("image", Str("Reference image instead of a prompt: 'chat' (the newest image the user attached), 'chat:2' (the one before), a project path like 'Assets/Ref/chair.png', or an https URL."), false),
+            ("image", Str("Reference image instead of a prompt: 'chat' (the newest image the user attached), 'chat:2' (the one before), a project path like 'Assets/Ref/chair.png', or an https URL. For a character that will be rigged: a full-body front view in a T-pose, face toward the camera."), false),
             ("views", new JObject
             {
                 ["type"] = "object",
@@ -50,7 +56,7 @@ namespace Sonsuzdongu.AIAgent.Tools
             ("name", Str("Short asset name, e.g. 'Treasure Chest'."), false),
             ("texture", OneOf("Texture quality: none ($0.30), standard 2K ($0.40), detailed 4K ($0.50), extreme 8K ($0.60). Default: standard on phones, detailed for PC hero characters and vehicles.", "none", "standard", "detailed", "extreme"), false),
             ("detailed_geometry", Bool("Finer geometry (+$0.15). Default false."), false),
-            ("role", OneOf("What the model is in the game; sets the triangle budget for the project's weakest device (from the project memory or the build target). Default prop.",
+            ("role", OneOf("What the model is in the game; sets the triangle budget for the project's weakest device (from the project memory or the build target). character and hero_character also put a text prompt's figure in a T-pose for rigging. Default prop.",
                 "hero_character", "character", "small_prop", "prop", "large_prop", "vehicle", "building", "environment"), false),
             ("face_limit", Int("Exact triangle limit instead of the role's budget."), false),
             ("negative_prompt", Str("Things to avoid (text only)."), false));
@@ -132,7 +138,7 @@ namespace Sonsuzdongu.AIAgent.Tools
             if (route.Id == ServiceRoutes.TripoStudio) return await RunOnTripoStudio(input, context);
             var key = AgentSettings.GetApiKey(AgentSettings.FalProvider);
 
-            var prompt = input.Value<string>("prompt")?.Trim();
+            var prompt = WithCharacterPose(input, input.Value<string>("prompt")?.Trim());
             var image = input.Value<string>("image")?.Trim();
             var views = input["views"] as JObject;
             bool multiview = views != null && views.Properties().Any(p => !string.IsNullOrWhiteSpace(p.Value?.ToString()));
@@ -223,7 +229,7 @@ namespace Sonsuzdongu.AIAgent.Tools
         /// <summary>The same job on Tripo Studio through its MCP server: upload references, submit, wait, export, download.</summary>
         async Task<ToolResult> RunOnTripoStudio(JObject input, ToolContext context)
         {
-            var prompt = input.Value<string>("prompt")?.Trim();
+            var prompt = WithCharacterPose(input, input.Value<string>("prompt")?.Trim());
             var image = input.Value<string>("image")?.Trim();
             var views = input["views"] as JObject;
             bool multiview = views != null && views.Properties().Any(p => !string.IsNullOrWhiteSpace(p.Value?.ToString()));
@@ -416,6 +422,24 @@ namespace Sonsuzdongu.AIAgent.Tools
             if (type.Contains("gltf-binary")) return ".glb";
             if (type.Contains("fbx")) return ".fbx";
             return fallback;
+        }
+
+        const string TPose = "Full body, standing in a T-pose: arms straight out to the sides at shoulder height, legs slightly apart, facing forward, nothing in the hands.";
+        static readonly Regex NamesPose = new Regex(@"\b(pose[sd]?|posing|[ta]-?pose)\b", RegexOptions.IgnoreCase);
+
+        /// <summary>
+        /// Characters are made in a T-pose so the rigging services read them well. Neither fal's Tripo endpoints nor Tripo
+        /// Studio has a pose option, so it goes at the end of the text prompt (kept inside fal's 1024 characters), unless the
+        /// prompt already names a pose.
+        /// </summary>
+        static string WithCharacterPose(JObject input, string prompt)
+        {
+            var role = input.Value<string>("role");
+            if (string.IsNullOrEmpty(prompt) || (role != "character" && role != "hero_character") || NamesPose.IsMatch(prompt)) return prompt;
+            var room = 1024 - TPose.Length - 2;
+            var subject = prompt.TrimEnd('.', ' ');
+            if (subject.Length > room) subject = subject.Substring(0, room);
+            return subject + ". " + TPose;
         }
 
         // fal labels Tripo's WebP previews as image/png: only the bytes are trusted.

@@ -42,9 +42,9 @@ Keys can also come from environment variables: `ANTHROPIC_API_KEY`, `FAL_KEY`, `
 | `search_my_assets`, `import_my_asset` | your downloaded Asset Store packages | always (Import) |
 | `open_asset_store_page`, web search | suggest Asset Store packages (assetstore.unity.com, docs.unity3d.com) | |
 | `get_asset_store_package` | opens the store page, waits for your "I added it to My Assets" click, then downloads and imports | yes |
-| `generate_3d_model` | Tripo H3.5 on Tripo Studio or fal.ai: from text, one image, or front/left/back/right views; textured; a `role` (prop, character, building…) sets the triangle limit and texture quality for the weakest target device; imported, not placed | always (price or credits) |
+| `generate_3d_model` | Tripo H3.5 on Tripo Studio or fal.ai: from text, one image, or front/left/back/right views; textured; a `role` (prop, character, building…) sets the triangle limit and texture quality for the weakest target device; characters are made in a T-pose for rigging; imported, not placed | always (price or credits) |
 | `retexture_model` | Tripo Studio paints new textures on an existing model from a text or a picture; mesh and UVs stay | always (credits) |
-| `rig_character` | Mixamo-named skeleton for a humanoid model on Tripo Studio or fal.ai (Meshy Rigging), imported as a Humanoid FBX with its avatar | always (price or credits) |
+| `rig_character` | Mixamo-named skeleton for a humanoid model on Tripo Studio or fal.ai (Meshy Rigging), imported as a Humanoid FBX with its avatar; the model should come from a full-body front view, face toward the camera | always (price or credits) |
 | `list_animations` / `add_character_animations` | Tripo Studio's motion presets or Meshy's 677 humanoid presets on fal.ai; clips imported as Humanoid, optional Animator Controller | add: always (price) |
 | `swap_character_model` | puts a Humanoid model on an existing character: new mesh and skeleton under its Animator, avatar replaced, scaled to the old height; undoable | |
 | `generate_image` | fal.ai: tiling PBR material, skybox, icon/sprite with transparency, any picture or edit of reference images; `views` (front/left/back/right from one picture) and `upscale` on Tripo Studio | always (price) |

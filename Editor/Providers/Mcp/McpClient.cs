@@ -68,7 +68,7 @@ namespace Sonsuzdongu.AIAgent.Providers.Mcp
                 {
                     ["protocolVersion"] = ProtocolVersion,
                     ["capabilities"] = new JObject(),
-                    ["clientInfo"] = new JObject { ["name"] = "Sonsuzdongu AI Agent for Unity", ["version"] = "0.1.0" },
+                    ["clientInfo"] = new JObject { ["name"] = "Sonsuzdongu AI Agent for Unity", ["version"] = "0.1.1" },
                 }, TimeSpan.FromSeconds(90), ct).ConfigureAwait(false);
                 client.ServerName = init["serverInfo"]?.Value<string>("name");
                 client.Instructions = init.Value<string>("instructions");

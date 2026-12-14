@@ -32,7 +32,8 @@ namespace Sonsuzdongu.AIAgent.Tools
             "'mossy cobblestone street, wet'; makes a material (URP Lit or Standard) and can put it on objects (apply_to). ≈ $0.09 at 1024 px.\n" +
             "- skybox: a 360° panorama sky/surroundings, set as the scene's skybox (Skybox/Panoramic). ≈ $0.15.\n" +
             "- icon: a game icon or sprite on a transparent background (items, abilities, UI), imported as a Sprite. ≈ $0.05.\n" +
-            "- image: any other picture (concept art, UI background, loading screen, store art, a reference view for generate_3d_model); " +
+            "- image: any other picture (concept art, UI background, loading screen, store art, a reference view for generate_3d_model; " +
+            "for a character that will be rigged: full body, front view, face toward the camera, T-pose, plain background); " +
             "with reference images it edits or keeps their style and subject (e.g. 'the same character seen from the left'). ≈ $0.05–0.15.\n" +
             "- views: front, left, back and right views of the object in one reference picture, for generate_3d_model(views: …): on " +
             "Tripo Studio (plan credits) or fal.ai (three edits, ≈ $0.15), as the user chose for images in Preferences.\n" +

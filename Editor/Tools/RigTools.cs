@@ -71,8 +71,9 @@ namespace Sonsuzdongu.AIAgent.Tools
         public override string Description =>
             "Gives a generated humanoid model a skeleton with Tripo Studio (≈ 20 plan credits, + ≈ 10 per motion preset) or fal.ai Meshy " +
             "Rigging ($0.20, + $0.12 per animation), as the user chose for rigging in Preferences (the user is always asked), and imports it as a " +
-            "Unity Humanoid FBX with its avatar, so any humanoid animation plays on it. The model must be one standing person (A-pose or " +
-            "T-pose, limbs apart, facing forward), e.g. from generate_3d_model. Then use swap_character_model to put it on the player " +
+            "Unity Humanoid FBX with its avatar, so any humanoid animation plays on it. The model must be one standing person (T-pose, or " +
+            "A-pose, limbs apart, facing forward), e.g. from generate_3d_model made from a full-body front view with the face toward the " +
+            "camera (models made from side or three-quarter pictures rig badly). Then use swap_character_model to put it on the player " +
             "or an NPC. Uses the Mixamo skeleton, which Unity maps by itself.";
         public override JObject InputSchema => Schema(
             ("model", Str("The model to rig: a .glb asset path (e.g. from generate_3d_model), or a scene object made from one (Tripo Studio also takes .fbx/.obj)."), true),
@@ -137,7 +138,7 @@ namespace Sonsuzdongu.AIAgent.Tools
                 (output, _) = await FalClient.Run(AgentSettings.FalBaseUrl, key, Endpoint, body, context.Progress, context.Cancellation);
                 }
             }
-            catch (FalException e) { return ToolResult.Error(e.Message + (e.Message.Contains("422") ? " The model may not read as one humanoid: try again with fingers off, or generate it in a clearer A-pose." : "")); }
+            catch (FalException e) { return ToolResult.Error(e.Message + (e.Message.Contains("422") ? " The model may not read as one humanoid: try again with fingers off, or generate it again from a front view (face toward the camera) in a clear T-pose." : "")); }
 
             var fbxUrl = (output["rigged_character_fbx"] as JObject)?.Value<string>("url");
             if (fbxUrl == null) return ToolResult.Error("fal.ai returned no rigged FBX: " + Short(output.ToString(Newtonsoft.Json.Formatting.None), 300));
