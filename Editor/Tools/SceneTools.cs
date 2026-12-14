@@ -352,4 +352,92 @@ namespace Sonsuzdongu.AIAgent.Tools
             return Task.FromResult(ToolResult.Error("unknown action"));
         }
     }
+    /// <summary>The scene checks (SceneQuality) on demand: report, fix with Undo, or mark findings as intentional.</summary>
+    #if AIAGENT_UNITY_6_7
+    [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup] // editor state must survive entering Play mode
+    #endif
+    public sealed class CheckSceneTool : AgentTool
+    {
+        public override string Name => "check_scene";
+        public override string Description =>
+            "Checks the open scenes for problems a player notices: surfaces in the same plane that flicker (zfighting), objects floating in " +
+            "the air (floating) or sunk deep into what they stand on (sunken), objects passing through each other (overlap), mirrored, skewed " +
+            "or extreme scale (scale), camera clip planes and far-from-origin positions that flicker (camera), floors and large objects without " +
+            "colliders (colliders). By default it runs the checks switched on in Project Settings › AI Agent › Scene quality. 'fix' applies " +
+            "the fixes of the named checks to what it finds, with Undo: zfighting moves the smaller surface 1 cm off, floating lowers onto what " +
+            "is under it, sunken raises onto the surface, overlap pushes the smaller object out, camera sets near to 0.1, colliders adds " +
+            "Box/Mesh colliders. Fix objects the user made only as the project setting scene-existing allows (by default: ask first). " +
+            "'ignore' marks the findings of objects as intentional (the user said 'leave it'): they are skipped from now on in this project.";
+        public override JObject InputSchema => Schema(
+            ("objects", Arr(new JObject { ["type"] = "string" }, "Only these objects and their children (path or #id). Default: everything in the open scenes."), false),
+            ("checks", Arr(new JObject { ["type"] = "string", ["enum"] = new JArray(SceneQuality.Checks) }, "Which checks. Default: the ones switched on in the project settings."), false),
+            ("fix", Arr(new JObject { ["type"] = "string", ["enum"] = new JArray(SceneQuality.FixableChecks) }, "Apply the fixes of these checks to what is found (within 'objects')."), false),
+            ("ignore", Arr(new JObject { ["type"] = "string" }, "Objects (path or #id) whose findings are intentional: skipped from now on, for the checks in 'checks' or all of them."), false));
+        public override ToolRisk Risk => ToolRisk.Modifies;
+        public override string Summarize(JObject input)
+        {
+            var fixes = (input["fix"] as JArray)?.Select(t => t.ToString()).ToList();
+            var ignore = input["ignore"] is JArray left ? left.Count : 0;
+            return fixes?.Count > 0 ? "fix: " + string.Join(", ", fixes) : ignore > 0 ? $"leave {ignore} object(s) as they are" : "check";
+        }
+
+        public override Task<ToolResult> Run(JObject input, ToolContext context)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return Task.FromResult(ToolResult.Error("Scene checks run in Edit mode: leave Play mode first."));
+            var errors = new List<string>();
+            HashSet<GameObject> targets = null;
+            if (input["objects"] is JArray objects && objects.Count > 0)
+            {
+                targets = new HashSet<GameObject>(ObjectResolver.FindMany(objects, errors));
+                if (targets.Count == 0) return Task.FromResult(ToolResult.Error(string.Join("; ", errors)));
+            }
+            var asked = (input["checks"] as JArray)?.Select(t => t.ToString()).Where(SceneQuality.Checks.Contains).Distinct().ToList();
+            var checks = asked?.Count > 0 ? asked : SceneQuality.EnabledChecks();
+            var report = new StringBuilder();
+
+            if (input["ignore"] is JArray ignore && ignore.Count > 0)
+            {
+                var left = ObjectResolver.FindMany(ignore, errors);
+                foreach (var go in left) SceneCheckIgnores.Add(go, asked?.Count > 0 ? asked : new List<string> { "*" });
+                if (left.Count > 0)
+                    report.AppendLine($"Left as intended ({(asked?.Count > 0 ? string.Join(", ", asked) : "all checks")}): {string.Join(", ", left.Select(ObjectResolver.Describe))}. " +
+                                      "Skipped from now on; the user can clear this in Project Settings › AI Agent.");
+                if (input["fix"] == null && input["objects"] == null)
+                    return Task.FromResult(ToolResult.Ok((report + (errors.Count > 0 ? "Not found: " + string.Join("; ", errors) : "")).TrimEnd()));
+            }
+            if (checks.Count == 0) return Task.FromResult(ToolResult.Ok("All scene checks are switched off in Project Settings › AI Agent › Scene quality."));
+
+            var issues = SceneQuality.Run(checks, targets);
+            var fixes = (input["fix"] as JArray)?.Select(t => t.ToString()).Where(SceneQuality.FixableChecks.Contains).ToList() ?? new List<string>();
+            var applied = new List<string>();
+            if (fixes.Count > 0)
+            {
+                var moved = new HashSet<GameObject>();
+                foreach (var issue in issues.Where(i => i.Fixable && fixes.Contains(i.Check)))
+                {
+                    bool move = issue.Check != "camera" && issue.Check != "colliders";
+                    if (move && !moved.Add(issue.Object)) continue; // one move per object per call; check again for the rest
+                    var done = SceneQuality.Apply(issue);
+                    if (done != null) applied.Add(done);
+                }
+                if (applied.Count > 0) issues = SceneQuality.Run(checks, targets);
+            }
+
+            var scope = targets == null ? "the open scenes" : $"{targets.Count} object(s) and their children";
+            report.AppendLine($"Scene check of {scope} ({string.Join(", ", checks)}):");
+            if (applied.Count > 0) report.AppendLine("Fixed (Undo reverts it): " + string.Join("; ", applied) + ".");
+            if (issues.Count == 0) report.AppendLine(applied.Count > 0 ? "Nothing else found." : "Nothing found.");
+            else
+            {
+                if (applied.Count > 0) report.AppendLine("Still found:");
+                report.AppendLine(SceneQuality.Format(issues, 40));
+                if (issues.Any(i => i.Fixable))
+                    report.AppendLine("Fix with check_scene fix: [...] (objects: [...] to limit it). For objects the user made, follow the scene-existing setting (by default ask first, offering 'Leave it' → ignore).");
+            }
+            var skipped = SceneCheckIgnores.Count;
+            if (skipped > 0) report.AppendLine($"{skipped} finding(s) the user marked as intended are skipped.");
+            if (errors.Count > 0) report.AppendLine("Not found: " + string.Join("; ", errors));
+            return Task.FromResult(ToolResult.Ok(report.ToString().TrimEnd()));
+        }
+    }
 }

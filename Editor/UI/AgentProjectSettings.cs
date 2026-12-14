@@ -123,9 +123,15 @@ namespace Sonsuzdongu.AIAgent.UI
                 if (doc.Problem != null) body.Add(new HelpBox(doc.Problem, HelpBoxMessageType.Warning));
 
                 Header(body, "Settings", "How the agent works in this project. A setting is told to the agent only when it differs from the default.");
+                string group = null;
                 foreach (var def in ProjectDocs.Settings)
                 {
                     var key = def.Key;
+                    if (def.Group != group)
+                    {
+                        group = def.Group;
+                        if (group != null) Header(body, group, GroupHint(group));
+                    }
                     switch (def.Kind)
                     {
                         case SettingKind.Toggle:
@@ -161,6 +167,7 @@ namespace Sonsuzdongu.AIAgent.UI
                         }
                     }
                 }
+                if (group == "Scene quality") AddSceneIgnores(body);
                 foreach (var custom in doc.CustomToggles)
                 {
                     var text = custom.Text;
@@ -342,6 +349,24 @@ namespace Sonsuzdongu.AIAgent.UI
                     if (EditorUtility.DisplayDialog("Remove section", $"Remove the section \"{heading}\" from the file?", "Remove", "Cancel"))
                         apply(heading, (s, all) => all.Remove(s), true);
                 }) { text = "Remove this section…" });
+            }
+
+            static string GroupHint(string group) => group == "Scene quality"
+                ? "What the scene checks look for. The agent's own placements are checked after every change; objects you made are checked " +
+                  "when the agent works in a scene, in project_doctor and in check_scene, and are fixed only as chosen below."
+                : null;
+
+            void AddSceneIgnores(VisualElement body)
+            {
+                var count = Tools.SceneCheckIgnores.Count;
+                if (count == 0) return;
+                var row = Row(body);
+                row.Add(new Label($"{count} finding{(count == 1 ? "" : "s")} marked as intentional (\"leave it\"), skipped from now on") { tooltip = Tools.SceneCheckIgnores.Path });
+                row.Add(SmallButton("Clear", "Check these objects again", () =>
+                {
+                    Tools.SceneCheckIgnores.Clear();
+                    BuildInstructions();
+                }));
             }
 
             static void Header(VisualElement body, string title, string hint)

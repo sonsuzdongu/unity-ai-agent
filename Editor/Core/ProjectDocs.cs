@@ -21,6 +21,8 @@ namespace Sonsuzdongu.AIAgent
         public string PromptOn, PromptOff;
         public (string value, string label, string prompt)[] Choices;
         public Func<string, string> PromptForText;
+        /// <summary>Heading the settings page shows above the first setting of a group (null = the general settings).</summary>
+        public string Group;
     }
 
     public sealed class RawSection
@@ -136,6 +138,59 @@ namespace Sonsuzdongu.AIAgent
             {
                 Key = "language", Label = "Reply language", Kind = SettingKind.Text, Default = "", Placeholder = "the language the user writes in",
                 PromptForText = v => $"Always reply in {v}.",
+            },
+
+            // Scene quality: what the scene checks look for (SceneQuality) and what happens to problems in the user's objects.
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-own", Label = "Check the agent's own placements and fix its mistakes", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Scene checks of your own changes are off in this project: tool results don't report them; fix placement problems only when the user asks.",
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-existing", Label = "Problems in objects the user made", Kind = SettingKind.Choice, Default = "ask",
+                Choices = new[]
+                {
+                    ("ask", "Report them and ask before fixing", (string)null),
+                    ("report", "Report them, never fix", "Scene problems in objects the user made: report them in short, never fix them unless the user names that fix."),
+                    ("auto", "Fix the safe ones without asking", "Scene problems in objects the user made: fix the safe ones (check_scene fix: zfighting, floating) without asking and say in one line what you fixed; report the rest and ask before fixing them."),
+                    ("off", "Don't check them", "Don't check or mention scene problems in objects the user made unless the user asks; check_scene and project_doctor still work when asked."),
+                },
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-zfighting", Label = "Surfaces in the same plane that flicker (z-fighting)", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Coplanar surfaces (z-fighting) are not checked in this project.",
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-floating", Label = "Objects floating in the air", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Floating objects are not checked in this project; leave objects in the air where they are.",
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-sunken", Label = "Objects sunk deep into what they stand on", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Partly buried objects are fine in this project (rocks, plants, ruins): don't raise them.",
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-overlap", Label = "Objects passing through each other", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Objects passing through each other are not checked in this project.",
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-scale", Label = "Mirrored, skewed or extreme scale", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Scale (mirrored, skewed, extreme) is not checked in this project.",
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-camera", Label = "Camera clip planes and far-from-origin objects that cause flicker", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Camera clip planes and distance from the origin are not checked in this project.",
+            },
+            new SettingDef
+            {
+                Group = "Scene quality", Key = "scene-colliders", Label = "Floors and large objects without colliders", Kind = SettingKind.Toggle, Default = "on",
+                PromptOff = "Missing colliders are not checked in this project.",
             },
         };
 

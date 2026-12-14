@@ -1,6 +1,6 @@
 {
   "name": "com.sonsuzdongu.unityaiagent",
-  "version": "0.1.1",
+  "version": "0.1.2",
   "displayName": "Sonsuzdongu Unity AI Agent (BYOK)",
   "description": "An AI agent inside the Unity Editor. Bring your own API key (Anthropic first); prompts written in the chat window change the open project on the fly.",
   "unity": "6000.3",

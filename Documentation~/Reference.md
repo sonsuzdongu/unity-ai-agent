@@ -20,6 +20,12 @@ Keys can also come from environment variables: `ANTHROPIC_API_KEY`, `FAL_KEY`, `
 
 **Project Settings › AI Agent** has the project's Instructions, Memory and Permissions (see *Project files*).
 
+**Scene quality** (in the same Project Settings page, per project): which scene checks run (z-fighting, floating,
+sunken, overlaps, scale, cameras, colliders), whether the agent checks and fixes its own placements (on by default),
+and what happens to problems in objects you made: report and ask before fixing (default), report only, fix the safe
+ones without asking, or don't check them. Findings you call intentional ("Leave it") are kept in
+`AIAgent/SceneChecks.json` and skipped from then on; Clear brings them back.
+
 ## Tools
 
 | Tool | What it does | Asks first* |
@@ -57,7 +63,8 @@ Keys can also come from environment variables: `ANTHROPIC_API_KEY`, `FAL_KEY`, `
 | `<server>__<tool>` | tools of MCP servers added in Preferences; they run outside the sandbox, so they ask unless marked read-only | yes |
 | `play_test` | QA bot in Play mode: move, look, press keys, click, wait, capture through the Input System; reports movement, stuck/fell, Console errors and pictures (needs `com.unity.inputsystem`) | |
 | `measure_performance` | Play mode sample: frame time, main thread, draw calls, batches, triangles, GC, memory against the weakest-device budget | |
-| `project_doctor` | missing scripts, broken references, mobile import settings, build settings, unused assets; safe fixes on request | fixes ask |
+| `project_doctor` | missing scripts, broken references, mobile import settings, build settings, unused assets, scene checks; safe fixes on request | fixes ask |
+| `check_scene` | scene checks of the open scenes or some objects: z-fighting, floating, sunken, overlaps, scale, cameras, colliders; fixes with Undo; "leave it" marks findings as intentional. The agent's own placements are checked after every tool | |
 | `release_check` / `build_game` | store readiness per platform (ids, versions, icons, Android/iOS requirements, SDK duties, debug code, AI content disclosure, credits); builds into `Builds/<Platform>` with a size report | build: yes |
 | `find_ui_texts` | every player-facing text and whether it is localized | |
 
@@ -161,8 +168,9 @@ loads one with `load_skill` when a request matches.
   undo group, "always allow") only counts on the machine that saved it.
 - `AIAgent/Memory.md`: shared project memory (overview, decisions, open items, a work log of every chat). Each new
   chat starts with it.
-- `AIAgent/Instructions.md`: project settings (git commits, saving scenes, play-testing, reply language, …) and free
-  rules.
+- `AIAgent/Instructions.md`: project settings (git commits, saving scenes, play-testing, reply language, scene
+  quality, …) and free rules.
+- `AIAgent/SceneChecks.json`: scene check findings marked as intentional.
 - `Assets/AIAgent/Generated/<name>-<time>/`: generated models with `preview.png` and `info.json`.
 - `Library/AIAgent/` (this computer only): active chat, file backups, deleted chats.
 

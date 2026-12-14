@@ -737,10 +737,13 @@ namespace Sonsuzdongu.AIAgent
                         SetStatus($"Running {name}…");
                         Session.RunTools.Add(name);
                         ToolResult result;
+                        // The agent's own placements are checked whatever tool made them (project setting scene-own).
+                        var sceneBefore = tool.Risk != ToolRisk.ReadOnly && name != "check_scene" ? SceneChangeTracker.Take() : null;
                         try
                         {
                             result = await tool.Run(input, context) ?? ToolResult.Error("The tool returned nothing.");
                             await EnsureMainThread();
+                            if (sceneBefore != null && !result.IsError && !result.Deferred) result.Text = (result.Text ?? "") + SceneChangeTracker.Report(sceneBefore);
                         }
                         catch (Exception e)
                         {

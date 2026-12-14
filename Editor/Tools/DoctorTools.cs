@@ -22,14 +22,15 @@ namespace Sonsuzdongu.AIAgent.Tools
     #endif
     public sealed class ProjectDoctorTool : AgentTool
     {
-        static readonly string[] AllChecks = { "scenes", "prefabs", "textures", "audio", "models", "build", "lights", "unused" };
+        static readonly string[] AllChecks = { "scenes", "scene_quality", "prefabs", "textures", "audio", "models", "build", "lights", "unused" };
         static readonly string[] AllFixes = { "texture_mobile", "texture_readwrite", "audio_load", "model_readwrite" };
 
         public override string Name => "project_doctor";
         public override string Description =>
             "Checks the project's health and reports problems by severity with examples: missing scripts and broken references in the " +
             "open scenes and in prefabs, textures/audio/models whose import settings waste memory or size on the target platform, build " +
-            "settings (scenes, ids), realtime shadow-casting lights, and assets no build scene uses. Read-only unless 'fix' names safe " +
+            "settings (scenes, ids), realtime shadow-casting lights, assets no build scene uses, and the scene checks of check_scene " +
+            "(scene_quality: z-fighting, floating, overlaps… as switched on in the project settings). Read-only unless 'fix' names safe " +
             "fixes to apply (the user is asked first): texture_mobile (Android/iOS overrides: ASTC, max 2048), texture_readwrite (turn " +
             "off Read/Write), audio_load (long clips stream or stay compressed), model_readwrite (turn off Read/Write). Run it before a " +
             "milestone review or a build, and after importing a big kit.";
@@ -80,6 +81,7 @@ namespace Sonsuzdongu.AIAgent.Tools
             try
             {
                 if (checks.Contains("scenes")) CheckScenes();
+                if (checks.Contains("scene_quality")) CheckSceneQuality(input["checks"] != null);
                 if (checks.Contains("prefabs")) CheckPrefabs(folder, context);
                 if (checks.Contains("textures")) CheckTextures(folder, mobile, fixes, applied);
                 if (checks.Contains("audio")) CheckAudio(folder, fixes, applied);
@@ -109,10 +111,26 @@ namespace Sonsuzdongu.AIAgent.Tools
             }
             if (findings.Count == 0) report.AppendLine("Nothing found. 👍");
             if (applied.Count > 0) report.AppendLine().AppendLine("Applied: " + string.Join("; ", applied) + ".");
-            else if (findings.Values.Any(f => f.Fix != null))
+            else if (findings.Any(f => f.Value.Fix != null && !f.Key.StartsWith("scene:")))
                 report.AppendLine().AppendLine("Fixable ones can be applied with fix: [...] (the user is asked first). Import setting changes reimport the assets; they are not undoable with Undo.");
+            if (findings.Keys.Any(k => k.StartsWith("scene:")))
+                report.AppendLine("Scene findings: details and fixes with check_scene (fix: [...], ignore: [...]); for objects the user made, follow the scene-existing setting.");
             report.AppendLine("Editor checks only: measure on the device for real memory and frame time (measure_performance in Play mode for a first look).");
             return Task.FromResult(ToolResult.Ok(report.ToString().TrimEnd()));
+        }
+
+        /// <summary>The scene checks as findings; skipped when the project switched checks of the user's objects off, unless asked for.</summary>
+        void CheckSceneQuality(bool asked)
+        {
+            if (EditorApplication.isPlayingOrWillChangePlaymode) return;
+            if (!asked && ProjectDocs.LoadInstructions().Get("scene-existing") == "off") return;
+            var checks = SceneQuality.EnabledChecks();
+            if (checks.Count == 0) return;
+            foreach (var issue in SceneQuality.Run(checks))
+            {
+                var label = ProjectDocs.Setting("scene-" + issue.Check)?.Label ?? issue.Check;
+                Add($"scene:{issue.Check}:{issue.Severity}", issue.Severity, "Scene: " + label, issue.Text, issue.Fixable ? "check_scene " + issue.Check : null);
+            }
         }
 
         static string Platform(BuildTarget target)
