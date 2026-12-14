@@ -220,7 +220,7 @@ namespace Sonsuzdongu.AIAgent.UI
                 text = "Undo",
                 tooltip = "Undo the last step: the whole last request if you have not changed anything since (same as Ctrl/Cmd+Z).",
             });
-            var settings = new ToolbarButton(OpenSettings) { tooltip = "Settings: API keys, model, effort, sandbox, approvals" };
+            var settings = new ToolbarButton(OpenSettings) { tooltip = "Settings: API keys, models, services, MCP servers, this project's settings, rules, scene quality, memory, sandbox and approvals" };
             var icon = EditorGUIUtility.IconContent(Dark ? "d__Popup" : "_Popup").image as Texture2D;
             if (icon != null) settings.iconImage = Background.FromTexture2D(icon);
             else settings.text = "Settings";
@@ -350,9 +350,10 @@ namespace Sonsuzdongu.AIAgent.UI
             else
                 menu.AppendAction("Archive this chat", _ => AgentRunner.ArchiveChat(), _ => Enabled(!busy && session.Messages.Count > 0));
             menu.AppendSeparator();
-            menu.AppendAction("Project instructions…", _ => AgentProjectSettings.Open("Instructions"));
+            menu.AppendAction("Project settings and rules…", _ => AgentProjectSettings.Open("Project"));
+            menu.AppendAction("Scene quality…", _ => AgentProjectSettings.Open("Scene quality"));
             menu.AppendAction("Project memory…", _ => AgentProjectSettings.Open("Memory"));
-            menu.AppendAction("Tool permissions…", _ => AgentProjectSettings.Open("Permissions"));
+            menu.AppendAction("Tool permissions…", _ => AgentProjectSettings.Open("Safety"));
             menu.AppendAction("Show chats folder", _ =>
             {
                 Directory.CreateDirectory(AgentSession.ChatsFolder);
@@ -1103,13 +1104,13 @@ namespace Sonsuzdongu.AIAgent.UI
                 buttons.Add(new Button(() =>
                 {
                     if (request.Paid && !EditorUtility.DisplayDialog("Always allow " + request.ToolName,
-                            $"{request.ToolName} spends money or installs code. Always allow it in this project without asking? You can change this in Project Settings › AI Agent.",
+                            $"{request.ToolName} spends money or installs code. Always allow it in this project without asking? You can change this in the AI Agent settings (Safety tab).",
                             "Always allow", "Cancel")) return;
                     AgentRunner.Resolve(ApprovalDecision.AllowAlways);
                 })
                 {
                     text = "Always allow in this project",
-                    tooltip = $"Never ask again for {request.ToolName} in this project (Project Settings › AI Agent › Permissions).",
+                    tooltip = $"Never ask again for {request.ToolName} in this project (AI Agent settings › Safety).",
                 });
             buttons.Add(new VisualElement { style = { flexGrow = 1 } });
             buttons.Add(new Button(() => AgentRunner.Resolve(ApprovalDecision.Deny)) { text = "Deny" });

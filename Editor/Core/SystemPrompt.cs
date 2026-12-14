@@ -48,7 +48,7 @@ front view, facing the camera, T-pose, plain background') and make the model fro
 yourself, ask for the same. When the user wants a generated character for their game, do the whole chain; the approval
 cards already ask before each paid step, so do not stop to ask in between.
 
-Scene quality (Project Settings › AI Agent › Scene quality says what is checked): build without the problems players
+Scene quality (the AI Agent settings › Scene quality say what is checked): build without the problems players
 notice. Lay rugs, decals, road marks and posters 1 cm off the surface they cover, never in its plane; rest objects on
 what is under them (create_object ground) without floating or sinking them; keep objects out of walls and each other;
 1 unit = 1 m with positive, even scale; cameras near 0.1–0.3 m (0.05 for first person) and far only as far as needed;

@@ -6,7 +6,11 @@ using UnityEngine;
 
 namespace Sonsuzdongu.AIAgent.UI
 {
-    /// <summary>Preferences > AI Agent: API key (bring your own), model, effort and safety settings.</summary>
+    /// <summary>
+    /// Preferences > AI Agent, the agent's settings (the chat window's Settings button): the tabs drawn here (chat models,
+    /// assets and sound, MCP servers, safety) and the project's own tabs (AgentProjectSettings: project, scene quality,
+    /// memory, tool permissions), all in one window.
+    /// </summary>
     #if AIAGENT_UNITY_6_7
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup] // editor state must survive entering Play mode
     #endif
@@ -25,36 +29,14 @@ namespace Sonsuzdongu.AIAgent.UI
 
         [SettingsProvider]
         static SettingsProvider Create() =>
-            new SettingsProvider("Preferences/AI Agent", SettingsScope.User)
+            new SettingsProvider(AgentProjectSettings.SettingsPath, SettingsScope.User)
             {
                 label = "AI Agent",
-                keywords = new HashSet<string>(new[] { "AI", "Agent", "Claude", "Anthropic", "API key", "BYOK" }),
-                guiHandler = _ => Draw(),
+                keywords = new HashSet<string>(new[] { "AI", "Agent", "Claude", "Anthropic", "API key", "BYOK", "instructions", "memory",
+                                                        "permission", "allow", "ask", "git", "rules", "scene", "z-fighting", "collider" }),
+                activateHandler = (search, root) => AgentProjectSettings.Activate(root, DrawChatModelsTab, DrawAssetsTab, DrawMcp, DrawSafetyTab),
+                deactivateHandler = AgentProjectSettings.Deactivate,
             };
-
-        static readonly string[] Tabs = { "Chat models", "Assets and sound", "MCP servers", "Safety and project" };
-
-        static int Tab
-        {
-            get => SessionState.GetInt("Sonsuzdongu.AIAgent.PreferencesTab", 0);
-            set => SessionState.SetInt("Sonsuzdongu.AIAgent.PreferencesTab", value);
-        }
-
-        static void Draw()
-        {
-            EditorGUIUtility.labelWidth = 170;
-            GUILayout.Space(6);
-            var tab = GUILayout.Toolbar(Mathf.Clamp(Tab, 0, Tabs.Length - 1), Tabs, GUILayout.Height(24));
-            if (tab != Tab) { Tab = tab; GUI.FocusControl(null); }
-            GUILayout.Space(10);
-            switch (tab)
-            {
-                case 0: DrawChatModelsTab(); break;
-                case 1: DrawAssetsTab(); break;
-                case 2: DrawMcp(); break;
-                default: DrawSafetyTab(); break;
-            }
-        }
 
         static void Intro(string text)
         {
@@ -70,7 +52,7 @@ namespace Sonsuzdongu.AIAgent.UI
 
         // ── Chat models: what the agent thinks and codes with ────────────────────────────
 
-        static void DrawChatModelsTab()
+        internal static void DrawChatModelsTab()
         {
             Intro("Bring your own key: requests go straight from this editor to the service and are billed to your account. " +
                   "Keys stay on this computer (Unity EditorPrefs), never in the project.");
@@ -90,7 +72,7 @@ namespace Sonsuzdongu.AIAgent.UI
 
         // ── Assets and sound: who makes models, pictures and sounds ──────────────────────
 
-        static void DrawAssetsTab()
+        internal static void DrawAssetsTab()
         {
             Intro("Paid generation always asks first and shows the price or credits. Set up the services you use, then pick which one does each job.");
 
@@ -131,9 +113,9 @@ namespace Sonsuzdongu.AIAgent.UI
                 EditorGUILayout.LabelField(" ", $"The chosen service is not ready, so {resolved.Label.Split('·')[0].Trim()} is used.", EditorStyles.miniLabel);
         }
 
-        // ── Safety and project ──────────────────────────────────────────────────────────
+        // ── Safety ──────────────────────────────────────────────────────────────────────
 
-        static void DrawSafetyTab()
+        internal static void DrawSafetyTab()
         {
             EditorGUILayout.LabelField("Safety", EditorStyles.boldLabel);
             AgentSettings.Sandbox = EditorGUILayout.ToggleLeft(
@@ -144,27 +126,11 @@ namespace Sonsuzdongu.AIAgent.UI
             AgentSettings.ConfirmRiskyTools = EditorGUILayout.ToggleLeft(
                 new GUIContent("Ask before risky actions (default)", "Running C# code, writing scripts, deleting objects, discarding unsaved scenes. Each project can set every tool to Ask or Always allow."),
                 AgentSettings.ConfirmRiskyTools);
-            if (GUILayout.Button("Tool permissions for this project…", GUILayout.Width(230)))
-                AgentProjectSettings.Open("Permissions");
             Intro("Every request's changes form one undo step. Overwritten files are backed up in Library/AIAgent/Backups.");
-
-            Heading("Project");
-            Intro("Chats are kept in AIAgent/Chats and standing instructions in AIAgent/Instructions.md, next to Assets. " +
-                  "Commit them to share the conversations and rules with whoever opens the project.");
-            using (new EditorGUILayout.HorizontalScope())
-            {
-                if (GUILayout.Button("Instructions and memory…", GUILayout.Width(180)))
-                    AgentProjectSettings.Open("Instructions");
-                if (GUILayout.Button("Show chats folder", GUILayout.Width(130)))
-                {
-                    System.IO.Directory.CreateDirectory(AgentSession.ChatsFolder);
-                    EditorUtility.RevealInFinder(System.IO.Path.GetFullPath(AgentSession.ChatsFolder));
-                }
-            }
         }
 
         /// <summary>MCP servers: ready-made cards for Blender and Tripo Studio, every server (and others) under Advanced.</summary>
-        static void DrawMcp()
+        internal static void DrawMcp()
         {
             Intro("Programs and web services whose tools the agent can use. They run outside the project and the sandbox, so their " +
                   "tools ask before running (read-only ones excepted).");

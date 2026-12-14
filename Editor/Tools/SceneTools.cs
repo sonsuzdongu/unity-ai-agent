@@ -363,7 +363,7 @@ namespace Sonsuzdongu.AIAgent.Tools
             "Checks the open scenes for problems a player notices: surfaces in the same plane that flicker (zfighting), objects floating in " +
             "the air (floating) or sunk deep into what they stand on (sunken), objects passing through each other (overlap), mirrored, skewed " +
             "or extreme scale (scale), camera clip planes and far-from-origin positions that flicker (camera), floors and large objects without " +
-            "colliders (colliders). By default it runs the checks switched on in Project Settings › AI Agent › Scene quality. 'fix' applies " +
+            "colliders (colliders). By default it runs the checks switched on in the AI Agent settings › Scene quality. 'fix' applies " +
             "the fixes of the named checks to what it finds, with Undo: zfighting moves the smaller surface 1 cm off, floating lowers onto what " +
             "is under it, sunken raises onto the surface, overlap pushes the smaller object out, camera sets near to 0.1, colliders adds " +
             "Box/Mesh colliders. Fix objects the user made only as the project setting scene-existing allows (by default: ask first). " +
@@ -401,11 +401,11 @@ namespace Sonsuzdongu.AIAgent.Tools
                 foreach (var go in left) SceneCheckIgnores.Add(go, asked?.Count > 0 ? asked : new List<string> { "*" });
                 if (left.Count > 0)
                     report.AppendLine($"Left as intended ({(asked?.Count > 0 ? string.Join(", ", asked) : "all checks")}): {string.Join(", ", left.Select(ObjectResolver.Describe))}. " +
-                                      "Skipped from now on; the user can clear this in Project Settings › AI Agent.");
+                                      "Skipped from now on; the user can clear this in the AI Agent settings › Scene quality.");
                 if (input["fix"] == null && input["objects"] == null)
                     return Task.FromResult(ToolResult.Ok((report + (errors.Count > 0 ? "Not found: " + string.Join("; ", errors) : "")).TrimEnd()));
             }
-            if (checks.Count == 0) return Task.FromResult(ToolResult.Ok("All scene checks are switched off in Project Settings › AI Agent › Scene quality."));
+            if (checks.Count == 0) return Task.FromResult(ToolResult.Ok("All scene checks are switched off in the AI Agent settings › Scene quality."));
 
             var issues = SceneQuality.Run(checks, targets);
             var fixes = (input["fix"] as JArray)?.Select(t => t.ToString()).Where(SceneQuality.FixableChecks.Contains).ToList() ?? new List<string>();

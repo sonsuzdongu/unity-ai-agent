@@ -402,7 +402,7 @@ namespace Sonsuzdongu.AIAgent
             var sb = new StringBuilder();
             sb.AppendLine("# AI Agent instructions for this project");
             sb.AppendLine();
-            sb.AppendLine(InstructionsIntro + " Edit them in Project Settings › AI Agent › Instructions, or here: one item per line; settings keep their <!-- key --> tag.");
+            sb.AppendLine(InstructionsIntro + " Edit them in the AI Agent settings (Project and Scene quality tabs), or here: one item per line; settings keep their <!-- key --> tag.");
             if (Canonical(doc.Preamble).Length > 0) sb.AppendLine().AppendLine(Canonical(doc.Preamble));
             sb.AppendLine().AppendLine("## Settings").AppendLine();
             foreach (var def in Settings)
@@ -519,7 +519,7 @@ namespace Sonsuzdongu.AIAgent
             if (!forPrompt)
             {
                 sb.AppendLine("# Project memory").AppendLine();
-                sb.AppendLine(MemoryIntro + "; every new chat reads it. Edit it in Project Settings › AI Agent › Memory, or here.");
+                sb.AppendLine(MemoryIntro + "; every new chat reads it. Edit it in the AI Agent settings › Memory, or here.");
                 if (Canonical(doc.Preamble).Length > 0) sb.AppendLine().AppendLine(Canonical(doc.Preamble));
             }
             var overview = Canonical(doc.Overview);

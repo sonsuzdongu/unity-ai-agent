@@ -162,10 +162,12 @@
 
 .status-meta { flex-shrink: 0; -unity-text-align: middle-right; opacity: 0.6; margin-left: 8px; margin-right: 4px; }
 
-/* Project Settings › AI Agent */
+/* AI Agent settings window (Preferences › AI Agent) */
 .ps-root { padding: 4px 10px 10px 10px; }
 .ps-title { font-size: 19px; -unity-font-style: bold; margin: 2px 0 8px 0; }
 .ps-tabs { flex-grow: 1; }
+.ps-tabs .unity-tab-view__header-container { flex-wrap: wrap; }
+.ps-imgui { flex-grow: 1; margin: 0 2px; }
 .ps-header { -unity-font-style: bold; font-size: 13px; margin-top: 14px; margin-bottom: 2px; }
 .ps-hint { white-space: normal; opacity: 0.6; font-size: 11px; margin-bottom: 4px; }
 .ps-setting { margin-top: 2px; }

@@ -29,7 +29,7 @@ namespace Sonsuzdongu.AIAgent.Tools
     /// Scene checks: surfaces in the same plane (z-fighting), objects floating or sunk deep, objects passing through each other,
     /// mirrored/skewed/extreme scale, camera clip planes and far-from-origin precision, floors and large objects without
     /// colliders. Edit mode, loaded scenes only. The agent's own changes are checked after each tool (SceneChangeTracker);
-    /// the whole scene by check_scene and project_doctor. Which checks run is a project setting (Project Settings › AI Agent).
+    /// the whole scene by check_scene and project_doctor. Which checks run is a project setting (AI Agent settings › Scene quality).
     /// </summary>
     public static class SceneQuality
     {

@@ -5,7 +5,8 @@ plugin works inside.
 
 ## Settings
 
-**Preferences › AI Agent** (Unity › Settings on macOS, Edit › Preferences on Windows) has four tabs:
+The agent's settings are one window, opened with the chat window's Settings button (it is **Preferences › AI Agent**:
+Unity › Settings on macOS, Edit › Preferences on Windows). The first tabs are yours on this computer:
 
 - **Chat models**: the Anthropic API key from <https://console.anthropic.com/settings/keys> (or `ANTHROPIC_API_KEY`),
   an optional Cloudflare AI Gateway, and the model pool with other services.
@@ -13,18 +14,22 @@ plugin works inside.
   use), **ElevenLabs** (sound only; the key needs `sound_generation`, `text_to_speech`, `music_generation` and, to
   list voices, `voices_read`) and **Tripo Studio** (3D on your plan's credits, signed in in the browser).
 - **MCP servers**: Blender and Tripo Studio as one-click cards, any other server under Advanced.
-- **Safety and project**: sandbox, tool permissions, project instructions and memory.
+
+The next ones belong to the open project and are saved with it (see *Project files*):
+
+- **Project**: the project's settings (git commits, saving scenes, play-testing, reply language, …), free rules and the
+  chats folder (`AIAgent/Instructions.md`).
+- **Scene quality**: which scene checks run (z-fighting, floating, sunken, overlaps, scale, cameras, colliders),
+  whether the agent checks and fixes its own placements (on by default), and what happens to problems in objects you
+  made: report and ask before fixing (default), report only, fix the safe ones without asking, or don't check them.
+  Findings you call intentional ("Leave it") are kept in `AIAgent/SceneChecks.json` and skipped from then on; Clear
+  brings them back.
+- **Memory**: the shared project memory (`AIAgent/Memory.md`).
+- **Safety**: the sandbox and "ask before risky actions" (this computer), and the tool permissions of this project
+  (this computer only, `UserSettings/AIAgentPermissions.json`).
 
 Keys can also come from environment variables: `ANTHROPIC_API_KEY`, `FAL_KEY`, `ELEVENLABS_API_KEY`,
 `OPENAI_API_KEY`, `OPENROUTER_API_KEY`, `GEMINI_API_KEY`, `DEEPSEEK_API_KEY`, `MISTRAL_API_KEY`, `XAI_API_KEY`.
-
-**Project Settings › AI Agent** has the project's Instructions, Memory and Permissions (see *Project files*).
-
-**Scene quality** (in the same Project Settings page, per project): which scene checks run (z-fighting, floating,
-sunken, overlaps, scale, cameras, colliders), whether the agent checks and fixes its own placements (on by default),
-and what happens to problems in objects you made: report and ask before fixing (default), report only, fix the safe
-ones without asking, or don't check them. Findings you call intentional ("Leave it") are kept in
-`AIAgent/SceneChecks.json` and skipped from then on; Clear brings them back.
 
 ## Tools
 
@@ -68,8 +73,8 @@ ones without asking, or don't check them. Findings you call intentional ("Leave 
 | `release_check` / `build_game` | store readiness per platform (ids, versions, icons, Android/iOS requirements, SDK duties, debug code, AI content disclosure, credits); builds into `Builds/<Platform>` with a size report | build: yes |
 | `find_ui_texts` | every player-facing text and whether it is localized | |
 
-\* By default. Every tool can be set to **Ask** or **Always allow** per project in **Project Settings › AI Agent ›
-Permissions**, or from the approval card ("Always allow in this project"). These permissions are personal: they live
+\* By default. Every tool can be set to **Ask** or **Always allow** per project in the **AI Agent settings ›
+Safety** tab, or from the approval card ("Always allow in this project"). These permissions are personal: they live
 in `UserSettings/AIAgentPermissions.json`, so a shared project never lets someone else's agent run code without asking.
 
 Before making something new the agent looks for what exists, in this order: the project and its packages, Unity's
@@ -174,7 +179,7 @@ loads one with `load_skill` when a request matches.
 - `Assets/AIAgent/Generated/<name>-<time>/`: generated models with `preview.png` and `info.json`.
 - `Library/AIAgent/` (this computer only): active chat, file backups, deleted chats.
 
-Memory and Instructions are edited as controls in **Project Settings › AI Agent** and stay plain Markdown: settings
+Memory and Instructions are edited as controls in the **AI Agent settings** (Project, Scene quality, Memory) and stay plain Markdown: settings
 are `- [x] Label <!-- key -->` / `- Label: value <!-- key: value -->` lines, open items are `- [ ]` lines. Hand edits
 are fine: anything that cannot be read as a setting, rule, decision or item is kept as it is, and a broken file never
 stops the agent.

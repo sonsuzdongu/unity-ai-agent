@@ -6,7 +6,7 @@ description: Load when building, dressing or reviewing a scene or level for visu
 # Scene quality: what players notice
 
 The checks in check_scene (and project_doctor's scene_quality) find most of these; the project settings
-(Project Settings › AI Agent › Scene quality) say which run. Build so they find nothing.
+(AI Agent settings › Scene quality) say which run. Build so they find nothing.
 
 ## Placement
 - Surfaces never share a plane: a rug, decal, road mark, poster or puddle sits 1 cm off the surface it

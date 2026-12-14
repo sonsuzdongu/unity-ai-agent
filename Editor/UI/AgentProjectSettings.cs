@@ -11,50 +11,53 @@ using UnityEngine.UIElements;
 namespace Sonsuzdongu.AIAgent.UI
 {
     /// <summary>
-    /// Project Settings › AI Agent: the project's instructions and memory as controls (written back to
-    /// AIAgent/Instructions.md and AIAgent/Memory.md), and the tool permissions.
+    /// The agent's settings window (Preferences › AI Agent, opened with the chat window's Settings button) as tabs: the
+    /// machine-wide ones drawn by AgentPreferences, and this project's own: settings and rules (AIAgent/Instructions.md),
+    /// scene quality (also in Instructions.md), memory (AIAgent/Memory.md) and tool permissions (UserSettings).
     /// </summary>
     #if AIAGENT_UNITY_6_7
     [Unity.Scripting.LifecycleManagement.NoAutoStaticsCleanup] // editor state must survive entering Play mode
     #endif
     public static class AgentProjectSettings
     {
+        public const string SettingsPath = "Preferences/AI Agent";
+        const string TabKey = "Sonsuzdongu.AIAgent.SettingsTab";
         static string StyleSheetPath => AgentPackage.AssetPath + "/Editor/UI/AgentWindow.uss";
         static string requestedTab;
         static Page current;
 
+        /// <summary>Opens the agent's settings on a tab: "Chat models", "Assets and sound", "MCP servers", "Project" (or "Instructions"), "Scene quality", "Memory", "Safety" (or "Permissions").</summary>
         public static void Open(string tab)
         {
             requestedTab = tab;
-            SettingsService.OpenProjectSettings("Project/AI Agent");
+            SettingsService.OpenUserPreferences(SettingsPath);
             current?.Select(tab);
         }
 
-        [SettingsProvider]
-        static SettingsProvider Create() =>
-            new SettingsProvider("Project/AI Agent", SettingsScope.Project)
-            {
-                label = "AI Agent",
-                keywords = new HashSet<string>(new[] { "AI", "Agent", "instructions", "memory", "permission", "allow", "ask", "git", "rules" }),
-                activateHandler = (search, root) => current = new Page(root, requestedTab),
-                deactivateHandler = () =>
-                {
-                    current?.Close();
-                    current = null;
-                },
-            };
+        internal static void Activate(VisualElement root, Action chatModels, Action assets, Action mcp, Action safety)
+        {
+            current = new Page(root, chatModels, assets, mcp, safety, requestedTab ?? SessionState.GetString(TabKey, "Chat models"));
+            requestedTab = null;
+        }
+
+        internal static void Deactivate()
+        {
+            current?.Close();
+            current = null;
+        }
 
         sealed class Page
         {
             readonly VisualElement root;
             readonly TabView tabs;
-            readonly Tab instructionsTab, memoryTab, permissionsTab;
-            readonly ScrollView instructionsBody, memoryBody;
+            readonly Dictionary<string, Tab> byName = new Dictionary<string, Tab>();
+            readonly ScrollView instructionsBody, sceneBody, memoryBody;
             readonly IVisualElementScheduledItem watcher;
+            readonly Dictionary<string, Vector2> scrolls = new Dictionary<string, Vector2>();
             DateTime instructionsStamp, memoryStamp;
             Vector2 permissionsScroll;
 
-            public Page(VisualElement root, string tab)
+            public Page(VisualElement root, Action chatModels, Action assets, Action mcp, Action safety, string tab)
             {
                 this.root = root;
                 root.AddToClassList(EditorGUIUtility.isProSkin ? "dark" : "light");
@@ -68,30 +71,67 @@ namespace Sonsuzdongu.AIAgent.UI
 
                 tabs = new TabView();
                 tabs.AddToClassList("ps-tabs");
-                instructionsTab = new Tab("Instructions");
-                memoryTab = new Tab("Memory");
-                permissionsTab = new Tab("Permissions");
                 instructionsBody = new ScrollView();
+                sceneBody = new ScrollView();
                 memoryBody = new ScrollView();
-                instructionsTab.Add(instructionsBody);
-                memoryTab.Add(memoryBody);
-                permissionsTab.Add(new IMGUIContainer(DrawPermissions));
-                tabs.Add(instructionsTab);
-                tabs.Add(memoryTab);
-                tabs.Add(permissionsTab);
+                AddImguiTab("Chat models", chatModels);
+                AddImguiTab("Assets and sound", assets);
+                AddImguiTab("MCP servers", mcp);
+                AddTab("Project", instructionsBody);
+                AddTab("Scene quality", sceneBody);
+                AddTab("Memory", memoryBody);
+                AddImguiTab("Safety", () =>
+                {
+                    safety();
+                    GUILayout.Space(12);
+                    EditorGUILayout.LabelField("Tool permissions in this project", EditorStyles.boldLabel);
+                    DrawPermissions();
+                }, scroll: false);
                 root.Add(tabs);
+                tabs.activeTabChanged += (from, to) =>
+                {
+                    var name = byName.FirstOrDefault(p => p.Value == to).Key;
+                    if (name != null) SessionState.SetString(TabKey, name);
+                };
 
                 BuildInstructions();
+                BuildScene();
                 BuildMemory();
                 Select(tab);
                 watcher = root.schedule.Execute(CheckFiles).Every(1000);
             }
 
+            void AddTab(string name, VisualElement body)
+            {
+                var tab = new Tab(name);
+                tab.Add(body);
+                tabs.Add(tab);
+                byName[name] = tab;
+            }
+
+            /// <summary>A tab drawn with IMGUI (the machine-wide settings), scrolled as a whole unless it scrolls itself.</summary>
+            void AddImguiTab(string name, Action draw, bool scroll = true)
+            {
+                var container = new IMGUIContainer(() =>
+                {
+                    EditorGUIUtility.labelWidth = 170;
+                    GUILayout.Space(8);
+                    if (!scroll) { draw(); return; }
+                    scrolls.TryGetValue(name, out var position);
+                    scrolls[name] = EditorGUILayout.BeginScrollView(position);
+                    draw();
+                    GUILayout.Space(10);
+                    EditorGUILayout.EndScrollView();
+                });
+                container.AddToClassList("ps-imgui");
+                AddTab(name, container);
+            }
+
             public void Select(string tab)
             {
-                if (tab == "Memory") tabs.activeTab = memoryTab;
-                else if (tab == "Permissions") tabs.activeTab = permissionsTab;
-                else if (tab == "Instructions") tabs.activeTab = instructionsTab;
+                if (tab == "Instructions") tab = "Project";
+                if (tab == "Permissions") tab = "Safety";
+                if (tab != null && byName.TryGetValue(tab, out var found)) tabs.activeTab = found;
             }
 
             public void Close() => watcher?.Pause();
@@ -101,7 +141,11 @@ namespace Sonsuzdongu.AIAgent.UI
             {
                 var focused = root.focusController?.focusedElement as VisualElement;
                 if (focused != null && (focused is TextField || focused.GetFirstAncestorOfType<TextField>() != null)) return;
-                if (ProjectDocs.Stamp(ProjectDocs.InstructionsPath) != instructionsStamp) BuildInstructions();
+                if (ProjectDocs.Stamp(ProjectDocs.InstructionsPath) != instructionsStamp)
+                {
+                    BuildInstructions();
+                    BuildScene();
+                }
                 if (ProjectDocs.Stamp(ProjectDocs.MemoryPath) != memoryStamp) BuildMemory();
             }
 
@@ -122,52 +166,17 @@ namespace Sonsuzdongu.AIAgent.UI
                 instructionsStamp = ProjectDocs.Stamp(ProjectDocs.InstructionsPath);
                 if (doc.Problem != null) body.Add(new HelpBox(doc.Problem, HelpBoxMessageType.Warning));
 
-                Header(body, "Settings", "How the agent works in this project. A setting is told to the agent only when it differs from the default.");
-                string group = null;
-                foreach (var def in ProjectDocs.Settings)
+                body.Add(Hint("Saved with this project in AIAgent/Instructions.md, next to Assets; chats are in AIAgent/Chats. Commit them to share " +
+                              "the rules and conversations with whoever opens the project."));
+                var folders = Row(body);
+                folders.Add(new Button(() =>
                 {
-                    var key = def.Key;
-                    if (def.Group != group)
-                    {
-                        group = def.Group;
-                        if (group != null) Header(body, group, GroupHint(group));
-                    }
-                    switch (def.Kind)
-                    {
-                        case SettingKind.Toggle:
-                        {
-                            var toggle = new Toggle(def.Label) { value = doc.Get(key) == "on" };
-                            toggle.AddToClassList("ps-setting");
-                            toggle.RegisterValueChangedCallback(e => ApplyInstructions(d => d.Settings[key] = e.newValue ? "on" : "off", false));
-                            body.Add(toggle);
-                            break;
-                        }
-                        case SettingKind.Choice:
-                        {
-                            var labels = def.Choices.Select(c => c.label).ToList();
-                            var index = Math.Max(0, Array.FindIndex(def.Choices, c => c.value == doc.Get(key)));
-                            var dropdown = new DropdownField(def.Label, labels, index);
-                            dropdown.AddToClassList("ps-setting");
-                            dropdown.RegisterValueChangedCallback(e =>
-                            {
-                                var choice = def.Choices.FirstOrDefault(c => c.label == e.newValue);
-                                if (choice.value != null) ApplyInstructions(d => d.Settings[key] = choice.value, false);
-                            });
-                            body.Add(dropdown);
-                            break;
-                        }
-                        case SettingKind.Text:
-                        {
-                            var field = new TextField(def.Label) { value = doc.Get(key), isDelayed = true };
-                            field.textEdition.placeholder = def.Placeholder;
-                            field.AddToClassList("ps-setting");
-                            field.RegisterValueChangedCallback(e => ApplyInstructions(d => d.Settings[key] = e.newValue.Trim(), false));
-                            body.Add(field);
-                            break;
-                        }
-                    }
-                }
-                if (group == "Scene quality") AddSceneIgnores(body);
+                    Directory.CreateDirectory(AgentSession.ChatsFolder);
+                    EditorUtility.RevealInFinder(Path.GetFullPath(AgentSession.ChatsFolder));
+                }) { text = "Show chats folder" });
+
+                Header(body, "Settings", "How the agent works in this project. A setting is told to the agent only when it differs from the default.");
+                foreach (var def in ProjectDocs.Settings.Where(d => d.Group == null)) AddSetting(body, def, doc);
                 foreach (var custom in doc.CustomToggles)
                 {
                     var text = custom.Text;
@@ -194,6 +203,74 @@ namespace Sonsuzdongu.AIAgent.UI
                 if (doc.Preamble.Length > 0) body.Add(Hint("Text at the top of the file is kept as it is: " + doc.Preamble));
 
                 Footer(body, ProjectDocs.InstructionsPath, BuildInstructions);
+            }
+
+            /// <summary>One setting as a control that writes the file when it changes.</summary>
+            void AddSetting(VisualElement body, SettingDef def, InstructionsDoc doc)
+            {
+                var key = def.Key;
+                switch (def.Kind)
+                {
+                    case SettingKind.Toggle:
+                    {
+                        var toggle = new Toggle(def.Label) { value = doc.Get(key) == "on" };
+                        toggle.AddToClassList("ps-setting");
+                        toggle.RegisterValueChangedCallback(e => ApplyInstructions(d => d.Settings[key] = e.newValue ? "on" : "off", false));
+                        body.Add(toggle);
+                        break;
+                    }
+                    case SettingKind.Choice:
+                    {
+                        var labels = def.Choices.Select(c => c.label).ToList();
+                        var index = Math.Max(0, Array.FindIndex(def.Choices, c => c.value == doc.Get(key)));
+                        var dropdown = new DropdownField(def.Label, labels, index);
+                        dropdown.AddToClassList("ps-setting");
+                        dropdown.RegisterValueChangedCallback(e =>
+                        {
+                            var choice = def.Choices.FirstOrDefault(c => c.label == e.newValue);
+                            if (choice.value != null) ApplyInstructions(d => d.Settings[key] = choice.value, false);
+                        });
+                        body.Add(dropdown);
+                        break;
+                    }
+                    case SettingKind.Text:
+                    {
+                        var field = new TextField(def.Label) { value = doc.Get(key), isDelayed = true };
+                        field.textEdition.placeholder = def.Placeholder;
+                        field.AddToClassList("ps-setting");
+                        field.RegisterValueChangedCallback(e => ApplyInstructions(d => d.Settings[key] = e.newValue.Trim(), false));
+                        body.Add(field);
+                        break;
+                    }
+                }
+            }
+
+            // ── Scene quality ───────────────────────────────────────────────────────────
+
+            void BuildScene()
+            {
+                var body = sceneBody;
+                body.Clear();
+                var doc = ProjectDocs.LoadInstructions();
+                body.Add(Hint("What the agent checks in the open scenes, for this project (saved in AIAgent/Instructions.md). Its own placements are " +
+                              "checked after every change and it fixes its mistakes; objects you made are checked when it starts building in a scene, " +
+                              "in project_doctor and with check_scene, and are changed only as chosen here."));
+                var settings = ProjectDocs.Settings.Where(d => d.Group == "Scene quality").ToList();
+                Header(body, "The agent and your objects", null);
+                foreach (var def in settings.Where(d => d.Key == "scene-own" || d.Key == "scene-existing")) AddSetting(body, def, doc);
+                Header(body, "What is checked", null);
+                foreach (var def in settings.Where(d => d.Key != "scene-own" && d.Key != "scene-existing")) AddSetting(body, def, doc);
+
+                Header(body, "Left as intended", "Findings you told the agent to leave (\"Leave it\") are skipped from then on.");
+                var count = Tools.SceneCheckIgnores.Count;
+                var row = Row(body);
+                row.Add(new Label(count == 0 ? "None." : $"{count} finding{(count == 1 ? "" : "s")}") { tooltip = Tools.SceneCheckIgnores.Path });
+                if (count > 0)
+                    row.Add(new Button(() =>
+                    {
+                        Tools.SceneCheckIgnores.Clear();
+                        BuildScene();
+                    }) { text = "Clear", tooltip = "Check these objects again" });
             }
 
             // ── Memory ──────────────────────────────────────────────────────────────────
@@ -351,24 +428,6 @@ namespace Sonsuzdongu.AIAgent.UI
                 }) { text = "Remove this section…" });
             }
 
-            static string GroupHint(string group) => group == "Scene quality"
-                ? "What the scene checks look for. The agent's own placements are checked after every change; objects you made are checked " +
-                  "when the agent works in a scene, in project_doctor and in check_scene, and are fixed only as chosen below."
-                : null;
-
-            void AddSceneIgnores(VisualElement body)
-            {
-                var count = Tools.SceneCheckIgnores.Count;
-                if (count == 0) return;
-                var row = Row(body);
-                row.Add(new Label($"{count} finding{(count == 1 ? "" : "s")} marked as intentional (\"leave it\"), skipped from now on") { tooltip = Tools.SceneCheckIgnores.Path });
-                row.Add(SmallButton("Clear", "Check these objects again", () =>
-                {
-                    Tools.SceneCheckIgnores.Clear();
-                    BuildInstructions();
-                }));
-            }
-
             static void Header(VisualElement body, string title, string hint)
             {
                 var label = new Label(title);
@@ -428,7 +487,6 @@ namespace Sonsuzdongu.AIAgent.UI
                     if (GUILayout.Button("Ask for everything risky", GUILayout.Width(170)))
                         foreach (var tool in ToolRegistry.All.Where(t => t.Risk == ToolRisk.Dangerous)) ToolPermissions.Set(tool.Name, ToolPermission.Ask);
                     if (GUILayout.Button("Reset to defaults", GUILayout.Width(130))) ToolPermissions.ResetAll();
-                    if (GUILayout.Button("Preferences…", GUILayout.Width(100))) SettingsService.OpenUserPreferences("Preferences/AI Agent");
                 }
                 GUILayout.Space(6);
                 var empty = new JObject();

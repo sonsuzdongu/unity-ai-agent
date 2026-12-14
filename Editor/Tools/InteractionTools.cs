@@ -289,7 +289,7 @@ namespace Sonsuzdongu.AIAgent.Tools
     {
         public override string Name => "set_project_setting";
         public override string Description =>
-            "Changes a project setting in AIAgent/Instructions.md (the user sees them as controls in Project Settings › AI Agent). " +
+            "Changes a project setting in AIAgent/Instructions.md (the user sees them as controls in the AI Agent settings, Project and Scene quality tabs). " +
             "Use it when the user picks an 'always' option that matches one. Keys and values: " +
             string.Join("; ", ProjectDocs.Settings.Select(d => d.Key + " = " + (d.Kind == SettingKind.Toggle ? "on|off" : d.Kind == SettingKind.Choice ? string.Join("|", d.Choices.Select(c => c.value)) : "text") + " (" + d.Label + ")")) + ".";
         public override JObject InputSchema => Schema(
